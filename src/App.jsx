@@ -140,7 +140,7 @@ export default function App() {
   async function sendMessage(value = input) {
     const text = value.trim();
     if (!text || busy) return;
-    const nameMatch = text.match(/(?:मेरा नाम|मुझे)\\s*([\\p{L}][\\p{L}\\s]{0,30}?)(?:\\s+है|$)|my name is\\s+([a-z][a-z ]{0,30})/i);
+    const nameMatch = text.match(/(?:मेरा नाम|मुझे)\s*([\p{L}][\p{L}\s]{0,30}?)(?:\s+है|$)|my name is\s+([a-z][a-z ]{0,30})/i);
     if (nameMatch) {
       const name = (nameMatch[1] || nameMatch[2] || "").trim();
       if (name) {
