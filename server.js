@@ -24,56 +24,60 @@ app.use("/api", (req, res, next) => {
 });
 
 app.get("/api/health", (_req, res) => {
-  res.json({ ok: true, service: "PROJECT NEXUS AI", aiConfigured: Boolean(process.env.GROQ_API_KEY) });
+  res.json({ ok: true, service: "PROJECT NEXUS AI", aiConfigured: Boolean(process.env.GEMINI_API_KEY) });
 });
 
 app.post("/api/chat", async (req, res) => {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) return res.status(503).json({ error: "AI key is not configured on the server yet." });
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return res.status(503).json({ error: "Gemini API key is not configured on the server yet." });
 
   const incoming = Array.isArray(req.body?.messages) ? req.body.messages : [];
   const messages = incoming
     .filter((item) => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
     .slice(-12)
-    .map((item) => ({ role: item.role, content: item.content.slice(0, 4000) }));
+    .map((item) => ({
+      role: item.role === "assistant" ? "model" : "user",
+      parts: [{ text: item.content.slice(0, 4000) }],
+    }));
 
   if (!messages.length || messages[messages.length - 1].role !== "user") {
     return res.status(400).json({ error: "Please send a message first." });
   }
 
   try {
-    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    const model = process.env.NEXUS_MODEL || "gemini-3.5-flash-lite";
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${apiKey}`,
+        "x-goog-api-key": apiKey,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: process.env.NEXUS_MODEL || "openai/gpt-oss-20b",
-        messages: [
-          {
-            role: "system",
-            content: "You are NEXUS, a helpful personal AI assistant. Reply naturally in the language the user uses, especially simple Hindi or English. Be concise, accurate, and honest. Never claim to perform phone actions, access private data, or complete tasks unless a connected tool actually confirms it. Ask for permission before consequential actions.",
-          },
-          ...messages,
-        ],
-        max_completion_tokens: 900,
-        temperature: 0.6,
+        systemInstruction: {
+          parts: [{
+            text: "You are NEXUS, a helpful personal AI assistant. Reply naturally in the language the user uses, especially simple Hindi or English. Be concise, accurate, and honest. Never claim to perform phone actions, access private data, or complete tasks unless a connected tool actually confirms it. Ask for permission before consequential actions.",
+          }],
+        },
+        contents: messages,
+        generationConfig: { maxOutputTokens: 900, temperature: 0.6 },
       }),
     });
 
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const message = data?.error?.message || "The AI provider returned an error.";
+      const message = data?.error?.message || "Gemini returned an error.";
       return res.status(response.status === 429 ? 429 : 502).json({ error: message.slice(0, 300) });
     }
-    const reply = data?.choices?.[0]?.message?.content;
-    if (typeof reply !== "string" || !reply.trim()) {
-      return res.status(502).json({ error: "The AI returned an empty response. Please try again." });
+    const reply = data?.candidates?.[0]?.content?.parts
+      ?.map((part) => part.text || "")
+      .join("")
+      .trim();
+    if (!reply) {
+      return res.status(502).json({ error: "Gemini returned an empty response. Please try again." });
     }
-    res.json({ reply: reply.trim() });
+    res.json({ reply });
   } catch {
-    res.status(502).json({ error: "Could not connect to the AI service. Please try again." });
+    res.status(502).json({ error: "Could not connect to Gemini. Please try again." });
   }
 });
 
