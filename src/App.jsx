@@ -51,6 +51,10 @@ export default function App() {
   const [activeModule, setActiveModule] = useState("brain");
   const [clock, setClock] = useState(new Date());
   const [apiReady, setApiReady] = useState(false);
+  const [googleClientId, setGoogleClientId] = useState("");
+  const [authUser, setAuthUser] = useState(null);
+  const [authError, setAuthError] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
   const [taskTitle, setTaskTitle] = useState("");
   const [taskDue, setTaskDue] = useState("");
   const [notificationPermission, setNotificationPermission] = useState(() => typeof Notification === "undefined" ? "unsupported" : Notification.permission);
@@ -64,6 +68,51 @@ export default function App() {
   });
   const recognition = useRef(null);
   const bottomRef = useRef(null);
+
+
+  useEffect(() => {
+    fetch("/api/config").then(r => r.json()).then(data => setGoogleClientId(data.googleClientId || "")).catch(() => setAuthError("Google sign-in setup could not be loaded."));
+    fetch("/api/auth/me", { credentials: "same-origin" }).then(r => r.json()).then(data => {
+      if (data.authenticated && data.user) { setAuthUser(data.user); if (data.user.name) setProfileName(data.user.name); }
+    }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!googleClientId || authUser) return;
+    let cancelled = false;
+    const setup = () => {
+      if (cancelled || !window.google?.accounts?.id) return;
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: async response => {
+          setAuthBusy(true); setAuthError("");
+          try {
+            const result = await fetch("/api/auth/google", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ credential: response.credential }) });
+            const data = await result.json();
+            if (!result.ok) throw new Error(data.error || "Google sign-in failed.");
+            setAuthUser(data.user); if (data.user?.name) setProfileName(data.user.name);
+          } catch (error) { setAuthError(error.message); }
+          finally { setAuthBusy(false); }
+        }
+      });
+      const target = document.getElementById("nexus-google-signin");
+      if (target) window.google.accounts.id.renderButton(target, { theme: "filled_black", size: "large", shape: "pill", text: "continue_with", width: 250 });
+    };
+    if (window.google?.accounts?.id) setup();
+    else {
+      const script = document.createElement("script");
+      script.src = "https://accounts.google.com/gsi/client"; script.async = true; script.defer = true;
+      script.onload = setup; script.onerror = () => setAuthError("Google sign-in could not load. Check your internet connection.");
+      document.head.appendChild(script);
+    }
+    return () => { cancelled = true; };
+  }, [googleClientId, authUser]);
+
+  async function signOut() {
+    await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
+    setAuthUser(null); setAuthError("");
+    window.google?.accounts?.id?.disableAutoSelect();
+  }
 
   useEffect(() => {
     const timer = setInterval(() => setClock(new Date()), 1000);
@@ -266,6 +315,19 @@ export default function App() {
           <div className="orb-core"><div className="orb-inner"><span>N</span></div></div>
           <div className="orb-caption"><span className="pulse-dot"/> NEXUS CORE <small>AWAITING INPUT</small></div>
           <div className="orbit-label label-left"><Cpu size={14}/> NEURAL CORE</div><div className="orbit-label label-right"><Activity size={14}/> ACTIVE LINK</div>
+        </div>
+      </section>
+
+      <section className="account-section">
+        <div className="account-copy">
+          <span className="eyebrow"><ShieldCheck size={14}/> NEXUS IDENTITY</span>
+          <h2>{authUser ? "Account connected" : "Connect your Google account."}</h2>
+          <p>{authUser ? "Signed in as " + authUser.email + ". Your verified identity is ready for private cloud memory." : "Sign in securely so NEXUS can associate future saved memories with your account."}</p>
+        </div>
+        <div className="account-action">
+          {authUser ? <><strong>{authUser.name}</strong><button type="button" className="account-signout" onClick={signOut}>SIGN OUT</button></> : googleClientId ? <div id="nexus-google-signin" /> : <span className="account-setup">Google sign-in setup pending</span>}
+          {authBusy && <small>Connecting account...</small>}
+          {authError && <small className="account-error">{authError}</small>}
         </div>
       </section>
 
