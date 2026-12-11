@@ -46,6 +46,7 @@ export default function App() {
   const [listening, setListening] = useState(false);
   const [voiceSupported, setVoiceSupported] = useState(true);
   const [voiceReply, setVoiceReply] = useState(true);
+  const [profileName, setProfileName] = useState(() => { try { return localStorage.getItem("nexus-profile-name") || "Krunal"; } catch { return "Krunal"; } });
   const [busy, setBusy] = useState(false);
   const [activeModule, setActiveModule] = useState("brain");
   const [clock, setClock] = useState(new Date());
@@ -69,6 +70,10 @@ export default function App() {
     fetch("/api/health").then(r => r.json()).then(d => setApiReady(Boolean(d.ok && d.aiConfigured))).catch(() => setApiReady(false));
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    try { localStorage.setItem("nexus-profile-name", profileName); } catch { /* Keep profile for this session. */ }
+  }, [profileName]);
 
   useEffect(() => {
     try {
@@ -135,6 +140,18 @@ export default function App() {
   async function sendMessage(value = input) {
     const text = value.trim();
     if (!text || busy) return;
+    const nameMatch = text.match(/(?:मेरा नाम|मुझे)\\s*([\\p{L}][\\p{L}\\s]{0,30}?)(?:\\s+है|$)|my name is\\s+([a-z][a-z ]{0,30})/i);
+    if (nameMatch) {
+      const name = (nameMatch[1] || nameMatch[2] || "").trim();
+      if (name) {
+        setProfileName(name);
+        setInput("");
+        const confirmation = `ठीक है ${name}! मैंने आपका नाम इस डिवाइस पर NEXUS में सेव कर लिया है।`;
+        setMessages(old => [...old, { role: "user", text }, { role: "assistant", text: confirmation }]);
+        speakReply(confirmation);
+        return;
+      }
+    }
     const taskRequest = parseTaskFromChat(text);
     if (taskRequest) {
       setInput("");
@@ -158,7 +175,7 @@ export default function App() {
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: history.slice(-12).map(m => ({ role: m.role, content: m.text })) }),
+        body: JSON.stringify({ messages: history.slice(-12).map(m => ({ role: m.role, content: m.text })), profile: { name: profileName } }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "AI service unavailable");
@@ -242,7 +259,7 @@ export default function App() {
           <div className="eyebrow"><Sparkles size={14}/> THE NEXT PERSONAL INTELLIGENCE</div>
           <h1>Your world.<br/><span>Connected.</span></h1>
           <p>A personal AI interface designed to think, listen, see and help you act — with your permission.</p>
-          <div className="hero-actions"><button className="primary-btn" onClick={() => document.getElementById("command-input")?.focus()}><Command size={17}/> OPEN NEXUS</button><span className="secure-note"><ShieldCheck size={15}/> YOU STAY IN CONTROL</span></div>
+          <div className="hero-actions"><button className="primary-btn" onClick={() => document.getElementById("command-input")?.focus()}><Command size={17}/> OPEN NEXUS</button><span className="secure-note"><ShieldCheck size={15}/> YOU STAY IN CONTROL</span><span className="secure-note">MEMORY: {profileName}</span></div>
         </div>
         <div className="orb-stage" aria-label="NEXUS animated core">
           <div className="orb-ring ring-a"/><div className="orb-ring ring-b"/><div className="orb-ring ring-c"/>
