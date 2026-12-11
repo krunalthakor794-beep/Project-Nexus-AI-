@@ -45,6 +45,7 @@ export default function App() {
   const [input, setInput] = useState("");
   const [listening, setListening] = useState(false);
   const [voiceSupported, setVoiceSupported] = useState(true);
+  const [voiceReply, setVoiceReply] = useState(true);
   const [busy, setBusy] = useState(false);
   const [activeModule, setActiveModule] = useState("brain");
   const [clock, setClock] = useState(new Date());
@@ -121,6 +122,16 @@ export default function App() {
     }
   }, [messages]);
 
+  function speakReply(text) {
+    if (!voiceReply || !("speechSynthesis" in window) || !text) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = /[\\u0900-\\u097F]/.test(text) ? "hi-IN" : "en-US";
+    utterance.rate = 0.95;
+    utterance.pitch = 1;
+    window.speechSynthesis.speak(utterance);
+  }
+
   async function sendMessage(value = input) {
     const text = value.trim();
     if (!text || busy) return;
@@ -134,7 +145,9 @@ export default function App() {
       const newTask = { id: Date.now() + "-" + Math.random().toString(36).slice(2, 7), title: taskRequest.title, due: taskRequest.due, done: false, createdAt: Date.now() };
       setTasks(old => [newTask, ...old]);
       const dueText = taskRequest.due ? " डेडलाइन: " + new Date(taskRequest.due).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) + "." : "";
-      setMessages(old => [...old, { role: "user", text }, { role: "assistant", text: "हो गया! " + taskRequest.title + " आपका NEXUS Tasks में जोड़ दिया है।" + dueText }]);
+      const confirmation = "हो गया! " + taskRequest.title + " आपका NEXUS Tasks में जोड़ दिया है।" + dueText;
+      setMessages(old => [...old, { role: "user", text }, { role: "assistant", text: confirmation }]);
+      speakReply(confirmation);
       return;
     }
     const history = [...messages, { role: "user", text }];
@@ -150,6 +163,7 @@ export default function App() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "AI service unavailable");
       setMessages(old => [...old, { role: "assistant", text: data.reply }]);
+      speakReply(data.reply);
       setApiReady(true);
     } catch (error) {
       setMessages(old => [...old, { role: "assistant", text: `कनेक्शन में समस्या: ${error.message}. अगर Gemini सर्वर व्यस्त है (503), तो थोड़ी देर बाद दोबारा कोशिश करें।` }]);
@@ -279,7 +293,7 @@ export default function App() {
       <section className="console-section">
         <div className="console-head"><div><span className="eyebrow">NEXUS INTERFACE</span><h2>Talk to your system.</h2></div><div className="connection">{apiReady ? <Wifi size={15}/> : <WifiOff size={15}/>} {apiReady ? "AI BRAIN CONNECTED" : "WAITING FOR AI KEY"}</div></div>
         <div className="chat-window">
-          <div className="chat-top"><span><span className="pulse-dot"/> NEXUS CONSOLE</span><small>{busy ? "THINKING..." : "SESSION 001"}</small></div>
+          <div className="chat-top"><span><span className="pulse-dot"/> NEXUS CONSOLE</span><button type="button" className={`voice-reply-toggle ${voiceReply ? "enabled" : ""}`} onClick={() => { setVoiceReply(value => !value); window.speechSynthesis?.cancel(); }}>{voiceReply ? "🔊 VOICE ON" : "🔇 VOICE OFF"}</button><small>{busy ? "THINKING..." : "SESSION 001"}</small></div>
           <div className="chat-messages">{messages.map((message,index)=><div key={index} className={`message ${message.role}`}><span className="message-tag">{message.role==="user"?"YOU":"NEXUS"}</span><p>{message.text}</p></div>)}<div ref={bottomRef}/></div>
           <form className="composer" onSubmit={(event)=>{event.preventDefault();sendMessage();}}><button type="button" className={`mic-btn ${listening?"listening":""}`} onClick={toggleVoice} aria-label="Voice input">{listening?<MicOff size={19}/>:<Mic size={19}/>}</button><input id="command-input" value={input} onChange={e=>setInput(e.target.value)} placeholder="Type in Hindi or English..." /><button className="send-btn" type="button" disabled={busy || !input.trim()} onClick={() => sendMessage()} aria-label="Send message"><Send size={18}/></button></form>
           {!voiceSupported&&<p className="voice-warning">Voice input is not supported in this browser. Try Chrome on Android.</p>}
