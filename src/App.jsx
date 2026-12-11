@@ -46,7 +46,7 @@ export default function App() {
       setMessages(old => [...old, { role: "assistant", text: data.reply }]);
       setApiReady(true);
     } catch (error) {
-      setMessages(old => [...old, { role: "assistant", text: `कनेक्शन में समस्या: ${error.message}. Server में GROQ_API_KEY सेट है या नहीं, जाँचें।` }]);
+      setMessages(old => [...old, { role: "assistant", text: `कनेक्शन में समस्या: ${error.message}. Render में GEMINI_API_KEY सेट है या नहीं, जाँचें।` }]);
     } finally {
       setBusy(false);
     }
@@ -118,7 +118,7 @@ export default function App() {
           <form className="composer" onSubmit={(event)=>{event.preventDefault();sendMessage();}}><button type="button" className={`mic-btn ${listening?"listening":""}`} onClick={toggleVoice} aria-label="Voice input">{listening?<MicOff size={19}/>:<Mic size={19}/>}</button><input id="command-input" value={input} onChange={e=>setInput(e.target.value)} placeholder="Type in Hindi or English..." /><button className="send-btn" type="submit" disabled={busy} aria-label="Send message"><Send size={18}/></button></form>
           {!voiceSupported&&<p className="voice-warning">Voice input is not supported in this browser. Try Chrome on Android.</p>}
         </div>
-        <p className="demo-note"><WifiOff size={13}/> AI CHAT REQUIRES A PRIVATE SERVER KEY · Camera and task automation are not active yet.</p>
+        <p className="demo-note"><WifiOff size={13}/> Camera analysis and task automation are not active yet.</p>
       </section>
 
       <footer><div className="footer-brand">NEXUS<span>.</span></div><p>BUILT FOR YOUR NEXT</p><span className="footer-version">VERSION 0.2.0 · AI BACKEND</span></footer>
