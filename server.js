@@ -1,6 +1,8 @@
 import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { OAuth2Client } from "google-auth-library";
 
 const app = express();
 const port = Number(process.env.PORT || 3001);
@@ -21,6 +23,58 @@ app.use("/api", (req, res, next) => {
   requestCounts.set(key, current);
   if (current.count > 30) return res.status(429).json({ error: "Too many requests. Please wait a minute." });
   next();
+});
+
+
+const googleClientId = process.env.GOOGLE_CLIENT_ID || "";
+const sessionSecret = process.env.SESSION_SECRET || "";
+const googleOAuthClient = new OAuth2Client(googleClientId);
+
+function signSession(payload) {
+  const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const signature = createHmac("sha256", sessionSecret).update(encoded).digest("base64url");
+  return encoded + "." + signature;
+}
+function readSession(req) {
+  if (!sessionSecret) return null;
+  const match = (req.headers.cookie || "").match(/(?:^|;\\s*)nexus_session=([^;]+)/);
+  if (!match) return null;
+  const parts = match[1].split(".");
+  if (parts.length !== 2) return null;
+  const expected = createHmac("sha256", sessionSecret).update(parts[0]).digest();
+  const supplied = Buffer.from(parts[1], "base64url");
+  if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8"));
+    return payload.sub && payload.exp > Date.now() ? payload : null;
+  } catch { return null; }
+}
+app.get("/api/config", (_req, res) => res.json({ googleClientId: googleClientId || null }));
+app.get("/api/auth/me", (req, res) => {
+  const user = readSession(req);
+  res.json({ authenticated: Boolean(user), user: user ? { id: user.sub, name: user.name, email: user.email } : null });
+});
+app.post("/api/auth/google", async (req, res) => {
+  if (!googleClientId || !sessionSecret) return res.status(503).json({ error: "Google sign-in is not configured on the server yet." });
+  const credential = typeof req.body?.credential === "string" ? req.body.credential : "";
+  if (!credential || credential.length > 10000) return res.status(400).json({ error: "Google credential is missing or invalid." });
+  try {
+    const ticket = await googleOAuthClient.verifyIdToken({ idToken: credential, audience: googleClientId });
+    const profile = ticket.getPayload();
+    if (!profile?.sub || !profile.email || !profile.email_verified) return res.status(401).json({ error: "Google account could not be verified." });
+    const user = { sub: profile.sub, email: profile.email, name: String(profile.name || profile.given_name || "NEXUS user").slice(0, 80), exp: Date.now() + 7 * 24 * 60 * 60 * 1000 };
+    const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+    res.setHeader("Set-Cookie", "nexus_session=" + signSession(user) + "; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800" + secure);
+    res.json({ authenticated: true, user: { id: user.sub, name: user.name, email: user.email } });
+  } catch (error) {
+    console.error("NEXUS Google sign-in failed:", error?.message || error);
+    res.status(401).json({ error: "Google sign-in verification failed. Please try again." });
+  }
+});
+app.post("/api/auth/logout", (_req, res) => {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  res.setHeader("Set-Cookie", "nexus_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0" + secure);
+  res.json({ ok: true });
 });
 
 app.get("/api/health", (_req, res) => {
