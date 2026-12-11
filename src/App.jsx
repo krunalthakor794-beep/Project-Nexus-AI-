@@ -66,7 +66,8 @@ export default function App() {
     return () => clearInterval(timer);
   }, [notificationPermission]);
 
-  // Never return the scrollIntoView result from an effect. React treats
+  useEffect(() => {
+    // Never return the scrollIntoView result from an effect. React treats
     // every effect return value as a cleanup function.
     const element = bottomRef.current;
     if (element && typeof element.scrollIntoView === "function") {
