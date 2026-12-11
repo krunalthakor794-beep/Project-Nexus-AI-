@@ -1,14 +1,16 @@
 {
   "name": "project-nexus-ai",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
+    "start": "node server.js",
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
+    "express": "^4.21.2",
     "lucide-react": "^0.468.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
