@@ -37,7 +37,7 @@ function signSession(payload) {
 }
 function readSession(req) {
   if (!sessionSecret) return null;
-  const match = (req.headers.cookie || "").match(/(?:^|;\\s*)nexus_session=([^;]+)/);
+  const match = (req.headers.cookie || "").match(/(?:^|;\s*)nexus_session=([^;]+)/);
   if (!match) return null;
   const parts = match[1].split(".");
   if (parts.length !== 2) return null;
