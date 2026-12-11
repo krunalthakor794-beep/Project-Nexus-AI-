@@ -46,25 +46,39 @@ export default function App() {
   }, [tasks]);
 
   useEffect(() => {
-    if (notificationPermission !== "granted" || typeof Notification === "undefined") return;
-    const checkDueTasks = () => {
-      const now = Date.now();
-      setTasks(current => current.map(task => {
-        if (!task.done && task.due && !task.notifiedAt && new Date(task.due).getTime() <= now) {
-          try {
-            new Notification("NEXUS Reminder", { body: task.title, tag: `nexus-${task.id}` });
-            return { ...task, notifiedAt: now };
-          } catch {
-            return task;
-          }
-        }
-        return task;
-      }));
+    if (notificationPermission !== "granted" || !("serviceWorker" in navigator)) return;
+    let active = true;
+    const checkDueTasks = async () => {
+      const dueTasks = tasks.filter(task =>
+        !task.done && task.due && !task.notifiedAt &&
+        new Date(task.due).getTime() <= Date.now()
+      );
+      if (!dueTasks.length) return;
+      try {
+        const registration = await navigator.serviceWorker.ready;
+        if (!active) return;
+        await Promise.all(dueTasks.map(task =>
+          registration.showNotification("NEXUS Reminder", {
+            body: task.title,
+            tag: `nexus-${task.id}`,
+            icon: "/favicon.ico"
+          })
+        ));
+        const notifiedIds = new Set(dueTasks.map(task => task.id));
+        setTasks(current => current.map(task =>
+          notifiedIds.has(task.id) ? { ...task, notifiedAt: Date.now() } : task
+        ));
+      } catch (error) {
+        console.error("NEXUS reminder notification failed:", error);
+      }
     };
     checkDueTasks();
     const timer = setInterval(checkDueTasks, 15000);
-    return () => clearInterval(timer);
-  }, [notificationPermission]);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [notificationPermission, tasks]);
 
   useEffect(() => {
     // Never return the scrollIntoView result from an effect. React treats
