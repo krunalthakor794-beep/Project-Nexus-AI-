@@ -152,7 +152,7 @@ export default function App() {
       setMessages(old => [...old, { role: "assistant", text: data.reply }]);
       setApiReady(true);
     } catch (error) {
-      setMessages(old => [...old, { role: "assistant", text: `कनेक्शन में समस्या: ${error.message}. Render में GEMINI_API_KEY सेट है या नहीं, जाँचें।` }]);
+      setMessages(old => [...old, { role: "assistant", text: `कनेक्शन में समस्या: ${error.message}. अगर Gemini सर्वर व्यस्त है (503), तो थोड़ी देर बाद दोबारा कोशिश करें।` }]);
     } finally {
       setBusy(false);
     }
