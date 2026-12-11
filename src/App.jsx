@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Activity, AudioLines, BrainCircuit, Camera, Command, Cpu, Mic, MicOff, Send, ShieldCheck, Sparkles, Wifi, WifiOff } from "lucide-react";
+import { Activity, AudioLines, BrainCircuit, Camera, Check, CheckCircle2, Command, Cpu, ListTodo, Mic, MicOff, Plus, Send, ShieldCheck, Sparkles, Trash2, Wifi, WifiOff } from "lucide-react";
 
 const modules = [
   { id: "brain", name: "NEXUS BRAIN", detail: "AI CORE", icon: BrainCircuit },
@@ -17,6 +17,16 @@ export default function App() {
   const [activeModule, setActiveModule] = useState("brain");
   const [clock, setClock] = useState(new Date());
   const [apiReady, setApiReady] = useState(false);
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskDue, setTaskDue] = useState("");
+  const [tasks, setTasks] = useState(() => {
+    try {
+      const saved = localStorage.getItem("nexus-tasks-v1");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
   const recognition = useRef(null);
   const bottomRef = useRef(null);
 
@@ -57,6 +67,23 @@ export default function App() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function addTask(event) {
+    event.preventDefault();
+    const title = taskTitle.trim();
+    if (!title) return;
+    setTasks(old => [{ id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, title, due: taskDue, done: false, createdAt: Date.now() }, ...old]);
+    setTaskTitle("");
+    setTaskDue("");
+  }
+
+  function toggleTask(id) {
+    setTasks(old => old.map(task => task.id === id ? { ...task, done: !task.done } : task));
+  }
+
+  function deleteTask(id) {
+    setTasks(old => old.filter(task => task.id !== id));
   }
 
   function toggleVoice() {
@@ -117,6 +144,30 @@ export default function App() {
         <p className="module-status"><span className="pulse-dot"/> SELECTED MODULE: <b>{modules.find(m=>m.id===activeModule)?.name}</b> <span className="muted">— FOUNDATION MODE</span></p>
       </section>
 
+      <section className="tasks-section" id="nexus-tasks">
+        <div className="section-heading">
+          <div><span className="eyebrow"><ListTodo size={14}/> NEXUS AGENT</span><h2>Tasks & reminders.</h2></div>
+          <span className="section-count">{tasks.filter(task => !task.done).length} OPEN</span>
+        </div>
+        <div className="tasks-panel">
+          <form className="task-form" onSubmit={addTask}>
+            <input aria-label="Task name" value={taskTitle} onChange={event => setTaskTitle(event.target.value)} placeholder="अपना काम लिखें... / Add a task" maxLength={120} />
+            <input aria-label="Optional due date and time" type="datetime-local" value={taskDue} onChange={event => setTaskDue(event.target.value)} />
+            <button className="task-add-btn" type="submit" disabled={!taskTitle.trim()}><Plus size={17}/> ADD TASK</button>
+          </form>
+          <div className="task-list">
+            {tasks.length === 0 ? <p className="task-empty">अभी कोई task नहीं है। ऊपर अपना पहला काम जोड़ें।</p> : tasks.map(task => (
+              <div className={`task-row ${task.done ? "completed" : ""}`} key={task.id}>
+                <button className="task-check" type="button" onClick={() => toggleTask(task.id)} aria-label={task.done ? "Mark task incomplete" : "Mark task complete"}>{task.done ? <Check size={16}/> : <span/>}</button>
+                <div className="task-copy"><strong>{task.title}</strong>{task.due && <small><Activity size={12}/> {new Date(task.due).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</small>}</div>
+                <button className="task-delete" type="button" onClick={() => deleteTask(task.id)} aria-label="Delete task"><Trash2 size={16}/></button>
+              </div>
+            ))}
+          </div>
+          <p className="task-footnote"><CheckCircle2 size={13}/> Tasks इस browser/device में save होते हैं। अभी automatic alarm/notification सक्रिय नहीं है।</p>
+        </div>
+      </section>
+
       <section className="console-section">
         <div className="console-head"><div><span className="eyebrow">NEXUS INTERFACE</span><h2>Talk to your system.</h2></div><div className="connection">{apiReady ? <Wifi size={15}/> : <WifiOff size={15}/>} {apiReady ? "AI BRAIN CONNECTED" : "WAITING FOR AI KEY"}</div></div>
         <div className="chat-window">
@@ -125,7 +176,7 @@ export default function App() {
           <form className="composer" onSubmit={(event)=>{event.preventDefault();sendMessage();}}><button type="button" className={`mic-btn ${listening?"listening":""}`} onClick={toggleVoice} aria-label="Voice input">{listening?<MicOff size={19}/>:<Mic size={19}/>}</button><input id="command-input" value={input} onChange={e=>setInput(e.target.value)} placeholder="Type in Hindi or English..." /><button className="send-btn" type="button" disabled={busy || !input.trim()} onClick={() => sendMessage()} aria-label="Send message"><Send size={18}/></button></form>
           {!voiceSupported&&<p className="voice-warning">Voice input is not supported in this browser. Try Chrome on Android.</p>}
         </div>
-        <p className="demo-note"><WifiOff size={13}/> Camera analysis and task automation are not active yet.</p>
+        <p className="demo-note"><WifiOff size={13}/> Camera analysis is not active yet. Tasks are available above.</p>
       </section>
 
       <footer><div className="footer-brand">NEXUS<span>.</span></div><p>BUILT FOR YOUR NEXT</p><span className="footer-version">VERSION 0.2.0 · AI BACKEND</span></footer>
