@@ -31,6 +31,7 @@ app.post("/api/chat", async (req, res) => {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return res.status(503).json({ error: "Gemini API key is not configured on the server yet." });
 
+  const profileName = typeof req.body?.profile?.name === "string" ? req.body.profile.name.trim().slice(0, 40) : "";
   const incoming = Array.isArray(req.body?.messages) ? req.body.messages : [];
   const messages = incoming
     .filter((item) => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
@@ -52,7 +53,7 @@ app.post("/api/chat", async (req, res) => {
     const requestBody = JSON.stringify({
       systemInstruction: {
         parts: [{
-          text: "You are NEXUS, a helpful personal AI assistant. Reply naturally in the language the user uses, especially simple Hindi or English. Be concise, accurate, and honest. Never claim to perform phone actions, access private data, or complete tasks unless a connected tool actually confirms it. Ask for permission before consequential actions.",
+          text: "You are NEXUS, a helpful personal AI assistant. Reply naturally in the language the user uses, especially simple Hindi or English. Be concise, accurate, and honest. Never claim to perform phone actions, access private data, or complete tasks unless a connected tool actually confirms it. Ask for permission before consequential actions." + (profileName ? " The user’s saved preferred name is " + profileName + ". Address them by this name naturally when appropriate; do not ask their name again unless they correct it." : ""),
         }],
       },
       contents: messages,
