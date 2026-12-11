@@ -26,7 +26,14 @@ export default function App() {
     return () => clearInterval(timer);
   }, []);
 
-  useEffect(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), [messages]);
+  useEffect(() => {
+    // Never return the scrollIntoView result from an effect. React treats
+    // every effect return value as a cleanup function.
+    const element = bottomRef.current;
+    if (element && typeof element.scrollIntoView === "function") {
+      element.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+  }, [messages]);
 
   async function sendMessage(value = input) {
     const text = value.trim();
