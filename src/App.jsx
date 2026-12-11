@@ -19,6 +19,7 @@ export default function App() {
   const [apiReady, setApiReady] = useState(false);
   const [taskTitle, setTaskTitle] = useState("");
   const [taskDue, setTaskDue] = useState("");
+  const [notificationPermission, setNotificationPermission] = useState(() => typeof Notification === "undefined" ? "unsupported" : Notification.permission);
   const [tasks, setTasks] = useState(() => {
     try {
       const saved = localStorage.getItem("nexus-tasks-v1");
@@ -37,7 +38,35 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    // Never return the scrollIntoView result from an effect. React treats
+    try {
+      localStorage.setItem("nexus-tasks-v1", JSON.stringify(tasks));
+    } catch {
+      // Keep tasks available for the current session if storage is unavailable.
+    }
+  }, [tasks]);
+
+  useEffect(() => {
+    if (notificationPermission !== "granted" || typeof Notification === "undefined") return;
+    const checkDueTasks = () => {
+      const now = Date.now();
+      setTasks(current => current.map(task => {
+        if (!task.done && task.due && !task.notifiedAt && new Date(task.due).getTime() <= now) {
+          try {
+            new Notification("NEXUS Reminder", { body: task.title, tag: `nexus-${task.id}` });
+            return { ...task, notifiedAt: now };
+          } catch {
+            return task;
+          }
+        }
+        return task;
+      }));
+    };
+    checkDueTasks();
+    const timer = setInterval(checkDueTasks, 15000);
+    return () => clearInterval(timer);
+  }, [notificationPermission]);
+
+  // Never return the scrollIntoView result from an effect. React treats
     // every effect return value as a cleanup function.
     const element = bottomRef.current;
     if (element && typeof element.scrollIntoView === "function") {
@@ -66,6 +95,19 @@ export default function App() {
       setMessages(old => [...old, { role: "assistant", text: `कनेक्शन में समस्या: ${error.message}. Render में GEMINI_API_KEY सेट है या नहीं, जाँचें।` }]);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function enableNotifications() {
+    if (typeof Notification === "undefined") {
+      setNotificationPermission("unsupported");
+      return;
+    }
+    try {
+      const permission = await Notification.requestPermission();
+      setNotificationPermission(permission);
+    } catch {
+      setNotificationPermission("denied");
     }
   }
 
@@ -155,6 +197,12 @@ export default function App() {
             <input aria-label="Optional due date and time" type="datetime-local" value={taskDue} onChange={event => setTaskDue(event.target.value)} />
             <button className="task-add-btn" type="submit" disabled={!taskTitle.trim()}><Plus size={17}/> ADD TASK</button>
           </form>
+          <div className="task-notification-control">
+            <button className="task-add-btn" type="button" onClick={enableNotifications} disabled={notificationPermission === "granted" || notificationPermission === "unsupported"}>
+              {notificationPermission === "granted" ? "NOTIFICATIONS ENABLED" : "ENABLE REMINDERS"}
+            </button>
+            <small>{notificationPermission === "granted" ? "समय आने पर, जब NEXUS पेज खुला होगा, notification आएगा।" : notificationPermission === "denied" ? "Notification permission बंद है। Browser settings में इसे अनुमति दें।" : notificationPermission === "unsupported" ? "इस browser में notifications उपलब्ध नहीं हैं।" : "Reminder notification की अनुमति दें।"}</small>
+          </div>
           <div className="task-list">
             {tasks.length === 0 ? <p className="task-empty">अभी कोई task नहीं है। ऊपर अपना पहला काम जोड़ें।</p> : tasks.map(task => (
               <div className={`task-row ${task.done ? "completed" : ""}`} key={task.id}>
@@ -164,7 +212,7 @@ export default function App() {
               </div>
             ))}
           </div>
-          <p className="task-footnote"><CheckCircle2 size={13}/> Tasks इस browser/device में save होते हैं। अभी automatic alarm/notification सक्रिय नहीं है।</p>
+          <p className="task-footnote"><CheckCircle2 size={13}/> Tasks इस browser/device में save होते हैं। Reminder तभी check होगा जब यह NEXUS पेज खुला रहेगा; पेज बंद होने पर alarm नहीं बजेगा।</p>
         </div>
       </section>
 
