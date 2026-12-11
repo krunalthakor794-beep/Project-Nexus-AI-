@@ -40,6 +40,9 @@ app.post("/api/chat", async (req, res) => {
       parts: [{ text: item.content.slice(0, 4000) }],
     }));
 
+  // Gemini conversations must begin with a user message, not the UI's greeting.
+  while (messages.length && messages[0].role === "model") messages.shift();
+
   if (!messages.length || messages[messages.length - 1].role !== "user") {
     return res.status(400).json({ error: "Please send a message first." });
   }
