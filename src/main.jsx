@@ -3,6 +3,14 @@ import ReactDOM from "react-dom/client";
 import App from "./App.jsx";
 import "./style.css";
 
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch((error) => {
+      console.error("NEXUS service worker registration failed:", error);
+    });
+  });
+}
+
 class AppErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
