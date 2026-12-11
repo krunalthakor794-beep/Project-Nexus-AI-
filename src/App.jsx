@@ -2,19 +2,28 @@ import { useEffect, useRef, useState } from "react";
 import { Activity, AudioLines, BrainCircuit, Camera, Check, CheckCircle2, Command, Cpu, ListTodo, Mic, MicOff, Plus, Send, ShieldCheck, Sparkles, Trash2, Wifi, WifiOff } from "lucide-react";
 
 function parseTaskFromChat(text) {
-  const intent = /\b(add|save|create|remind me|remember|schedule|task|todo|to-do)\b|टास्क|काम जोड़|याद दिला|याद रखना/i.test(text);
-  if (!intent) return null;
-  const title = text
+  const explicitIntent = /\b(add|save|create|remind me|remember|schedule|task|todo|to-do)\b|टास्क|काम जोड़|याद दिला|याद रखना/i.test(text);
+  const naturalIntent = /(?:कल|आज|tomorrow|today|सुबह|शाम|रात|दोपहर|\d{1,2}(?::\d{2})?\s*(?:am|pm|बजे))/.test(text) && /(?:करना है|करना होगा|भरना है|जाना है|देना है|लेना है|भेजना है|कॉल करना है|मिलना है|finish|complete|pay|submit|visit)/i.test(text);
+  if (!explicitIntent && !naturalIntent) return null;
+  if (/^(?:add|save|create|schedule)?\s*(?:a\s+)?(?:task|todo|to-do)?\s*$/i.test(text.trim()) || /^(?:टास्क|काम जोड़ो|काम जोड़ दो)$/i.test(text.trim())) return { needsDetails: true };
+
+  let title = text
     .replace(/^(please\s+)?(add|save|create|schedule)\s+(a\s+)?(new\s+)?(task|todo|to-do)[:\s-]*/i, "")
     .replace(/^(मेरा\s+)?(टास्क|काम)\s*(जोड़ो|जोड़ दो|लिखो)?[:\s-]*/i, "")
-    .replace(/\b(remind me to|remember to)\b/i, "").trim();
-  if (!title || /^(a task|task|todo|to-do|काम|टास्क)$/i.test(title)) return { needsDetails: true };
+    .replace(/^(?:कल|आज|tomorrow|today)\s*/i, "")
+    .replace(/^(?:सुबह|शाम|दोपहर|रात)?\s*\d{1,2}(?::\d{2})?\s*(?:am|pm|बजे)?\s*/i, "")
+    .replace(/\b(remind me to|remember to)\b/i, "")
+    .replace(/\s*(?:कल|आज|tomorrow|today)?\s*(?:सुबह|शाम|दोपहर|रात)?\s*\d{1,2}(?::\d{2})?\s*(?:am|pm|बजे)\s*/i, " ")
+    .replace(/\s*(?:करना है|करना होगा|भरना है|जाना है|देना है|लेना है|भेजना है)$/i, "")
+    .trim();
+  if (!title) return { needsDetails: true };
+
   const due = new Date();
   let hasDate = false;
   if (/\btomorrow\b|कल/i.test(text)) { due.setDate(due.getDate() + 1); hasDate = true; }
   else if (/\btoday\b|आज/i.test(text)) hasDate = true;
   const tm = text.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i);
-  if (tm && (hasDate || /बजे|am|pm/i.test(text))) {
+  if (tm && (hasDate || /बजे|am|pm|सुबह|शाम|रात/i.test(text))) {
     let h = Number(tm[1]); const m = Number(tm[2] || 0); const ap = (tm[3] || "").toLowerCase();
     if (ap === "pm" && h < 12) h += 12;
     if (ap === "am" && h === 12) h = 0;
