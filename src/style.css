@@ -22,3 +22,5 @@
 .task-footnote{display:flex;align-items:center;gap:7px;margin:14px 2px 0;color:#718ba2;font:9px 'DM Mono',monospace;line-height:1.6}
 .task-footnote svg{color:#58d8b1;flex:none}
 @media(max-width:650px){.tasks-section{padding:32px 0}.task-form{grid-template-columns:1fr}.task-add-btn{min-height:42px}.task-form input[type="datetime-local"]{width:100%}}
+
+.voice-reply-toggle{border:1px solid #29445e;border-radius:6px;background:#0d1b2d;color:#8ea5bd;padding:6px 9px;font:9px 'DM Mono',monospace;cursor:pointer}.voice-reply-toggle.enabled{border-color:#267c9d;color:#68d8ff;background:#0c2940}
