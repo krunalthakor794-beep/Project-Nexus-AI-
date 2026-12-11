@@ -24,3 +24,7 @@
 @media(max-width:650px){.tasks-section{padding:32px 0}.task-form{grid-template-columns:1fr}.task-add-btn{min-height:42px}.task-form input[type="datetime-local"]{width:100%}}
 
 .voice-reply-toggle{border:1px solid #29445e;border-radius:6px;background:#0d1b2d;color:#8ea5bd;padding:6px 9px;font:9px 'DM Mono',monospace;cursor:pointer}.voice-reply-toggle.enabled{border-color:#267c9d;color:#68d8ff;background:#0c2940}
+
+.account-section{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:22px 24px;margin:0 0 28px;border:1px solid #38baff35;border-radius:12px;background:linear-gradient(120deg,#0d2035dd,#091322dd)}
+.account-copy h2{font-size:18px;margin:8px 0}.account-copy p{font-size:11px;line-height:1.7;color:#91a3bc;margin:0;max-width:540px}.account-action{min-width:250px;display:flex;flex-direction:column;align-items:flex-start;gap:9px}.account-action strong{font-size:13px;color:#b9e8ff}.account-action small,.account-setup{font:10px 'DM Mono',monospace;color:#8196ad}.account-error{color:#ffadad!important}.account-signout{border:1px solid #31516e;border-radius:7px;padding:9px 14px;background:#10243a;color:#a9dfff;font:10px 'DM Mono',monospace;cursor:pointer}
+@media(max-width:650px){.account-section{align-items:flex-start;flex-direction:column;padding:18px}.account-action{min-width:0;width:100%}}
