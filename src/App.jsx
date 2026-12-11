@@ -1,6 +1,29 @@
 import { useEffect, useRef, useState } from "react";
 import { Activity, AudioLines, BrainCircuit, Camera, Check, CheckCircle2, Command, Cpu, ListTodo, Mic, MicOff, Plus, Send, ShieldCheck, Sparkles, Trash2, Wifi, WifiOff } from "lucide-react";
 
+function parseTaskFromChat(text) {
+  const intent = /\b(add|save|create|remind me|remember|schedule|task|todo|to-do)\b|टास्क|काम जोड़|याद दिला|याद रखना/i.test(text);
+  if (!intent) return null;
+  const title = text
+    .replace(/^(please\s+)?(add|save|create|schedule)\s+(a\s+)?(new\s+)?(task|todo|to-do)[:\s-]*/i, "")
+    .replace(/^(मेरा\s+)?(टास्क|काम)\s*(जोड़ो|जोड़ दो|लिखो)?[:\s-]*/i, "")
+    .replace(/\b(remind me to|remember to)\b/i, "").trim();
+  if (!title || /^(a task|task|todo|to-do|काम|टास्क)$/i.test(title)) return { needsDetails: true };
+  const due = new Date();
+  let hasDate = false;
+  if (/\btomorrow\b|कल/i.test(text)) { due.setDate(due.getDate() + 1); hasDate = true; }
+  else if (/\btoday\b|आज/i.test(text)) hasDate = true;
+  const tm = text.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i);
+  if (tm && (hasDate || /बजे|am|pm/i.test(text))) {
+    let h = Number(tm[1]); const m = Number(tm[2] || 0); const ap = (tm[3] || "").toLowerCase();
+    if (ap === "pm" && h < 12) h += 12;
+    if (ap === "am" && h === 12) h = 0;
+    if (!ap && /शाम|रात/i.test(text) && h < 12) h += 12;
+    due.setHours(h, m, 0, 0); hasDate = true;
+  }
+  return { title, due: hasDate ? new Date(due.getTime() - due.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "" };
+}
+
 const modules = [
   { id: "brain", name: "NEXUS BRAIN", detail: "AI CORE", icon: BrainCircuit },
   { id: "voice", name: "NEXUS VOICE", detail: "HINDI + ENGLISH", icon: AudioLines },
@@ -92,6 +115,19 @@ export default function App() {
   async function sendMessage(value = input) {
     const text = value.trim();
     if (!text || busy) return;
+    const taskRequest = parseTaskFromChat(text);
+    if (taskRequest) {
+      setInput("");
+      if (taskRequest.needsDetails) {
+        setMessages(old => [...old, { role: "user", text }, { role: "assistant", text: "ज़रूर! कौन सा काम जोड़ना है? काम का नाम लिखें। समय या डेडलाइन हो तो वह भी बताएं।" }]);
+        return;
+      }
+      const newTask = { id: Date.now() + "-" + Math.random().toString(36).slice(2, 7), title: taskRequest.title, due: taskRequest.due, done: false, createdAt: Date.now() };
+      setTasks(old => [newTask, ...old]);
+      const dueText = taskRequest.due ? " डेडलाइन: " + new Date(taskRequest.due).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) + "." : "";
+      setMessages(old => [...old, { role: "user", text }, { role: "assistant", text: "हो गया! " + taskRequest.title + " आपका NEXUS Tasks में जोड़ दिया है।" + dueText }]);
+      return;
+    }
     const history = [...messages, { role: "user", text }];
     setMessages(history);
     setInput("");
